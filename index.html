@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="dark" />
+<meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
 <title>Agenda de Cristian</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -152,7 +152,7 @@
   .search-bar input:focus{outline:2px solid rgba(25,227,255,.8);outline-offset:1px;border-color:var(--cyan)}
   .field select{
     width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);
-    background:var(--card);color:var(--text);padding:12px 14px;font-size:1rem;color-scheme:dark;
+    background:var(--card);color:var(--text);padding:12px 14px;font-size:1rem;color-scheme:light;
   }
   .toast button{
     border:0;background:transparent;color:var(--ink);font-weight:900;
@@ -299,7 +299,7 @@
   .field input,.field textarea{
     width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);
     background:var(--card);color:var(--text);padding:12px 14px;font-size:1rem;
-    color-scheme:dark;
+    color-scheme:light;
   }
   .field textarea{min-height:76px;resize:vertical}
   .field input:focus,.field textarea:focus{outline:2px solid rgba(25,227,255,.8);outline-offset:1px;border-color:var(--cyan)}
@@ -434,6 +434,50 @@
   @media (prefers-reduced-motion:reduce){
     *{transition:none !important;scroll-behavior:auto !important}
   }
+
+  /* ---------- Tema profesional claro ---------- */
+  :root{
+    --bg:#f4f6f9; --bg-2:#e9edf3; --card:#ffffff; --card-2:#ffffff;
+    --line:#d7dee9; --line-soft:#e3e9f1;
+    --text:#12233d; --muted:#4c5d74; --faint:#7c8ca3;
+    --pink:#0b3b8f; --pink-soft:#0e7490; --violet:#0b3b8f;
+    --cyan:#0ea5b7; --cyan-soft:#0e7490; --ink:#ffffff;
+    --neon:linear-gradient(135deg,#0b3b8f,#0ea5b7);
+    --shadow:0 14px 34px rgba(18,35,61,.12);
+  }
+  body{background:var(--bg)}
+  h1{font-family:"Manrope",system-ui,sans-serif;font-weight:800;letter-spacing:-.03em}
+  .today-line{color:var(--cyan-soft)}
+  .today-line::before{background:var(--cyan)}
+  .tabs{box-shadow:0 8px 22px rgba(18,35,61,.10);background:#e9edf3}
+  .tab[aria-selected="true"]{background:linear-gradient(135deg,#0b3b8f,#0a2f73);color:#fff}
+  .card{background:#fff;box-shadow:0 6px 18px rgba(18,35,61,.07)}
+  .card::before{background:linear-gradient(180deg,#0b3b8f,#0ea5b7)}
+  .time .next-badge{background:#e0f7fa;color:#0e7490}
+  .chip{background:#f1f5f9}
+  .delete-btn:hover{background:#eef2f7}
+  .done-btn{border-color:#bfe3ea;color:#0ea5b7;background:#fff}
+  .card.is-done .done-btn{background:#22c55e;border-color:#22c55e;color:#fff}
+  .search-bar input{background:#fff;box-shadow:0 6px 18px rgba(18,35,61,.06)}
+  .btn-danger{background:linear-gradient(90deg,#dc2626,#ef4444)}
+  .confirm-detail{background:#f8fafc}
+
+  /* ---------- Modo oscuro profesional ---------- */
+  html[data-theme="dark"]{
+    --bg:#0d1522; --bg-2:#16233a; --card:#16233a; --card-2:#16233a;
+    --line:#2b3d5c; --line-soft:#223350;
+    --text:#eef4ff; --muted:#b8c7dd; --faint:#8fa3bf;
+    --pink:#7db4ff; --pink-soft:#5eead4; --cyan:#2dd4bf; --cyan-soft:#5eead4;
+    color-scheme:dark;
+  }
+  html[data-theme="dark"] body{background:var(--bg)}
+  html[data-theme="dark"] .tabs{background:#16233a}
+  html[data-theme="dark"] .card{background:#16233a;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  html[data-theme="dark"] .search-bar input{background:#16233a}
+  html[data-theme="dark"] .chip{background:#1d2f4d}
+  html[data-theme="dark"] .done-btn{background:#16233a}
+  html[data-theme="dark"] .confirm-detail{background:#101c30}
+  html[data-theme="dark"] .time .next-badge{background:#134e4a;color:#5eead4}
 </style>
 </head>
 <body>
@@ -481,6 +525,7 @@
     <div class="user-bar">
       <span class="sync-chip"><span class="sync-dot is-busy" id="syncDot" aria-hidden="true"></span><span id="syncStatus">Conectando…</span></span>
       <span class="user-email" id="userEmail"></span>
+      <button class="logout-btn" id="themeBtn" type="button" aria-label="Cambiar a modo oscuro">🌙 Modo oscuro</button>
       <button class="logout-btn" id="logoutBtn" type="button">Cerrar sesión</button>
     </div>
   </header>
@@ -930,6 +975,22 @@
   });
 
   setInterval(function(){ if (dataReady) render(); }, 60000);
+
+
+  /* ---------- Modo oscuro ---------- */
+  var themeBtn = document.getElementById("themeBtn");
+  function applyTheme(t){
+    document.documentElement.setAttribute("data-theme", t);
+    try{ localStorage.setItem("agenda-theme", t); }catch(e){}
+    themeBtn.textContent = t === "dark" ? "☀️ Modo claro" : "🌙 Modo oscuro";
+    themeBtn.setAttribute("aria-label", t === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro");
+  }
+  var savedTheme = "light";
+  try{ savedTheme = localStorage.getItem("agenda-theme") || "light"; }catch(e){}
+  applyTheme(savedTheme === "dark" ? "dark" : "light");
+  themeBtn.addEventListener("click", function(){
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
 
   document.getElementById("searchInput").addEventListener("input", function(ev){
     searchQuery = ev.target.value;
