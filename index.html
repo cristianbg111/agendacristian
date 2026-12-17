@@ -704,7 +704,7 @@
     var todayIso = isoDate(new Date());
     var nowHM = pad(new Date().getHours()) + ":" + pad(new Date().getMinutes());
     var past = e.date < todayIso || (e.date === todayIso && e.time < nowHM);
-    var html = '<article class="card' + (past ? " past" : "") + (e.done ? " is-done" : "") + '" data-edit="' + esc(e.id) + '" title="Toca para editar">';
+    var html = '<article class="card' + (past ? " past" : "") + ((e.done || past) ? " is-done" : "") + '" data-edit="' + esc(e.id) + '" title="Toca para editar">';
     html += '<div class="time"><span class="hour">' + esc(e.time) + '</span>';
     if (isNext) html += '<span class="next-badge">Siguiente</span>';
     html += '</div><div class="card-body">';
@@ -718,7 +718,7 @@
       html += '<div class="chips"><span class="chip">' + ICON_BELL + 'Aviso a las ' + esc(e.aviso) + '</span></div>';
     }
     html += '</div>';
-    html += '<button class="done-btn" type="button" data-done="' + esc(e.id) + '" aria-label="' + (e.done ? "Desmarcar cita hecha " : "Marcar cita hecha ") + esc(e.title) + '">&#10003;</button>';
+    html += '<button class="done-btn" type="button" data-done="' + esc(e.id) + '" aria-label="' + ((e.done || past) ? "Cita hecha " : "Marcar cita hecha ") + esc(e.title) + '">&#10003;</button>';
     html += '<button class="delete-btn" type="button" data-delete="' + esc(e.id) + '" aria-label="Borrar cita ' + esc(e.title) + '">&times;</button>';
     html += '</article>';
     return html;
@@ -928,6 +928,8 @@
       window.scrollTo({top:0, behavior:"smooth"});
     });
   });
+
+  setInterval(function(){ if (dataReady) render(); }, 60000);
 
   document.getElementById("searchInput").addEventListener("input", function(ev){
     searchQuery = ev.target.value;
