@@ -960,6 +960,14 @@
     document.querySelectorAll(".tab").forEach(function(t){
       t.setAttribute("aria-selected", t.getAttribute("data-view") === view ? "true" : "false");
     });
+    if (dataReady && window.Android && Android.scheduleAlarms){
+      try{
+        var todayIso2 = isoDate(new Date());
+        var futuras = allEvents().filter(function(e){ return !e.done && e.date >= todayIso2; })
+          .map(function(e){ return {title:e.title, date:e.date, time:e.time}; });
+        Android.scheduleAlarms(JSON.stringify(futuras));
+      }catch(err){}
+    }
     content.innerHTML = !dataReady
       ? '<div class="empty"><p class="big">Cargando tus citas…</p><p>Un momento, estamos hablando con Firebase.</p></div>'
       : searchQuery.trim() ? renderSearch()
