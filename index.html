@@ -134,6 +134,30 @@
     display:grid;place-items:center;font-size:1.15rem;line-height:1;
   }
   .delete-btn:hover{color:var(--text);background:rgba(255,255,255,.06)}
+  .card{cursor:pointer}
+  .card.is-done{opacity:.55}
+  .card.is-done h3{text-decoration:line-through;text-decoration-thickness:2px}
+  .done-btn{
+    position:absolute;top:10px;right:52px;width:40px;height:40px;
+    border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--faint);
+    display:grid;place-items:center;font-size:1rem;line-height:1;font-weight:800;
+  }
+  .done-btn:hover{color:var(--text);border-color:var(--cyan)}
+  .card.is-done .done-btn{background:var(--cyan);color:var(--ink);border-color:var(--cyan)}
+  .search-bar{margin:0 0 16px}
+  .search-bar input{
+    width:100%;min-height:52px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--text);padding:12px 20px;font-size:1rem;
+  }
+  .search-bar input:focus{outline:2px solid rgba(25,227,255,.8);outline-offset:1px;border-color:var(--cyan)}
+  .field select{
+    width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);
+    background:var(--card);color:var(--text);padding:12px 14px;font-size:1rem;color-scheme:dark;
+  }
+  .toast button{
+    border:0;background:transparent;color:var(--ink);font-weight:900;
+    text-decoration:underline;margin-left:10px;font-size:1rem;padding:4px 2px;
+  }
 
   .empty{
     border:1.5px dashed var(--line);border-radius:var(--radius);
@@ -461,6 +485,10 @@
     </div>
   </header>
 
+  <div class="search-bar">
+    <input id="searchInput" type="search" placeholder="Buscar cita: Javier, Sonepar…" autocomplete="off" aria-label="Buscar en la agenda">
+  </div>
+
   <nav class="tabs" role="tablist" aria-label="Vistas de la agenda">
     <button class="tab" role="tab" id="tab-hoy" aria-selected="true" data-view="hoy">Hoy</button>
     <button class="tab" role="tab" id="tab-semana" aria-selected="false" data-view="semana">Semana</button>
@@ -474,7 +502,7 @@
 
   <main id="content" aria-live="polite"></main>
 
-  <footer>Versión compartida v2 · Sincronizado con Firebase · Las citas nuevas aparecen al momento</footer>
+  <footer>Versión compartida v3 · Sincronizado con Firebase · Las citas nuevas aparecen al momento</footer>
 </div>
 
 <button class="fab" id="openForm" type="button" aria-haspopup="dialog">
@@ -507,6 +535,18 @@
       <div class="field">
         <label for="f-place">Sitio <span class="opt">(opcional)</span></label>
         <input id="f-place" name="place" type="text" placeholder="Ej.: Sonepar, el chalet…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="f-phone">Teléfono <span class="opt">(opcional)</span></label>
+        <input id="f-phone" name="phone" type="tel" placeholder="Ej.: 926 22 85 35" autocomplete="off">
+      </div>
+      <div class="field" id="repeatField">
+        <label for="f-repeat">Repetir</label>
+        <select id="f-repeat" name="repeat">
+          <option value="">No repetir</option>
+          <option value="weekly">Cada semana (12 veces)</option>
+          <option value="monthly">Cada mes (12 veces)</option>
+        </select>
       </div>
       <div class="field">
         <label for="f-note">Nota <span class="opt">(opcional)</span></label>
@@ -664,7 +704,7 @@
     var todayIso = isoDate(new Date());
     var nowHM = pad(new Date().getHours()) + ":" + pad(new Date().getMinutes());
     var past = e.date < todayIso || (e.date === todayIso && e.time < nowHM);
-    var html = '<article class="card' + (past ? " past" : "") + '">';
+    var html = '<article class="card' + (past ? " past" : "") + (e.done ? " is-done" : "") + '" data-edit="' + esc(e.id) + '" title="Toca para editar">';
     html += '<div class="time"><span class="hour">' + esc(e.time) + '</span>';
     if (isNext) html += '<span class="next-badge">Siguiente</span>';
     html += '</div><div class="card-body">';
@@ -678,6 +718,7 @@
       html += '<div class="chips"><span class="chip">' + ICON_BELL + 'Aviso a las ' + esc(e.aviso) + '</span></div>';
     }
     html += '</div>';
+    html += '<button class="done-btn" type="button" data-done="' + esc(e.id) + '" aria-label="' + (e.done ? "Desmarcar cita hecha " : "Marcar cita hecha ") + esc(e.title) + '">&#10003;</button>';
     html += '<button class="delete-btn" type="button" data-delete="' + esc(e.id) + '" aria-label="Borrar cita ' + esc(e.title) + '">&times;</button>';
     html += '</article>';
     return html;
@@ -698,7 +739,7 @@
       var nextId = null;
       if (markNext && iso === todayIso){
         for (var i=0;i<events.length;i++){
-          if (events[i].time >= nowHM){ nextId = events[i].id; break; }
+          if (!events[i].done && events[i].time >= nowHM){ nextId = events[i].id; break; }
         }
       }
       html += '<div class="cards">' + events.map(function(e){ return cardHTML(e, e.id === nextId); }).join("") + '</div>';
@@ -768,7 +809,7 @@
         html += '<span class="week-free"><span class="free-dot" aria-hidden="true"></span>Libre</span>';
       } else {
         evs.forEach(function(e){
-          var done = iso < todayIso || (isToday && e.time < nowHM);
+          var done = e.done || iso < todayIso || (isToday && e.time < nowHM);
           html += '<span class="mini' + (done ? " is-done" : "") + '">' +
             '<span class="mt">' + esc(e.time) + '</span>' +
             '<span class="mttl">' + esc(e.title) + '</span></span>';
@@ -837,7 +878,7 @@
     if (todays.length){
       var nowHM = pad(today.getHours()) + ":" + pad(today.getMinutes());
       var next = null;
-      todays.forEach(function(e){ if (!next && e.time >= nowHM) next = e; });
+      todays.forEach(function(e){ if (!next && !e.done && e.time >= nowHM) next = e; });
       var base = "Hoy tienes <strong>" + todays.length + (todays.length===1 ? " cita" : " citas") + "</strong>.";
       if (next) base += " La siguiente, <strong>" + esc(next.title) + "</strong> a las " + esc(next.time) + ".";
       else base += " Ya están todas hechas por hoy.";
@@ -853,6 +894,22 @@
 
   /* ---------- Render principal ---------- */
   var content = document.getElementById("content");
+  var searchQuery = "";
+  function renderSearch(){
+    var q = searchQuery.trim().toLowerCase();
+    var found = allEvents().filter(function(e){
+      return [e.title,e.place,e.note,e.phone].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    if (!found.length){
+      return '<div class="empty"><p class="big">Sin resultados</p><p>No hay ninguna cita con «' + esc(searchQuery.trim()) + '».</p></div>';
+    }
+    var html = '<section><div class="day-heading"><h2>Resultados</h2><span class="count">' +
+      found.length + (found.length===1 ? " cita" : " citas") + '</span></div><div class="cards">';
+    html += found.map(function(e){
+      return '<div><p class="week-sub" style="margin:0 0 6px">' + esc(cap(fmtDay.format(parseISO(e.date)))) + '</p>' + cardHTML(e,false) + '</div>';
+    }).join("");
+    return html + '</div></section>';
+  }
   function render(){
     renderHeader();
     document.querySelectorAll(".tab").forEach(function(t){
@@ -860,6 +917,7 @@
     });
     content.innerHTML = !dataReady
       ? '<div class="empty"><p class="big">Cargando tus citas…</p><p>Un momento, estamos hablando con Firebase.</p></div>'
+      : searchQuery.trim() ? renderSearch()
       : view === "hoy" ? renderHoy() : view === "semana" ? renderSemana() : renderMes();
   }
 
@@ -869,6 +927,11 @@
       render();
       window.scrollTo({top:0, behavior:"smooth"});
     });
+  });
+
+  document.getElementById("searchInput").addEventListener("input", function(ev){
+    searchQuery = ev.target.value;
+    render();
   });
 
   content.addEventListener("click", function(ev){
@@ -905,10 +968,28 @@
       render();
       return;
     }
+    var doneBtn = ev.target.closest("[data-done]");
+    if (doneBtn && currentUser){
+      var doneId = doneBtn.getAttribute("data-done");
+      var citaDone = null;
+      remoteEvents.forEach(function(e){ if (e.id === doneId) citaDone = e; });
+      if (citaDone){
+        citasRef().doc(doneId).update({done: !citaDone.done}).then(function(){
+          showToast(citaDone.done ? "Cita desmarcada" : "Cita hecha ✓");
+        }).catch(function(err){ showSyncError(err, "marcar la cita"); });
+      }
+      return;
+    }
     var delBtn = ev.target.closest("[data-delete]");
     if (delBtn && currentUser){
       askDelete(delBtn.getAttribute("data-delete"));
     }
+  });
+
+  content.addEventListener("click", function(ev){
+    if (ev.target.closest("[data-delete],[data-done],a,button")) return;
+    var card = ev.target.closest("[data-edit]");
+    if (card && currentUser) openEdit(card.getAttribute("data-edit"));
   });
 
   /* ---------- Confirmación antes de borrar ---------- */
@@ -942,12 +1023,21 @@
   document.getElementById("confirmDelete").addEventListener("click", function(){
     if (!pendingDeleteId || !currentUser){ closeConfirm(); return; }
     var id = pendingDeleteId;
+    var deletedData = null;
+    remoteEvents.forEach(function(e){ if (e.id === id) deletedData = e; });
     var btn = document.getElementById("confirmDelete");
     btn.disabled = true;
     btn.textContent = "Borrando…";
     citasRef().doc(id).delete().then(function(){
       closeConfirm();
-      showToast("Cita borrada");
+      showToast("Cita borrada", deletedData ? function(){
+        var data = {};
+        ["date","time","title","place","note","phone","aviso","done"].forEach(function(k){
+          if (deletedData[k] !== undefined) data[k] = deletedData[k];
+        });
+        citasRef().doc(id).set(data).then(function(){ showToast("Cita recuperada"); })
+          .catch(function(err){ showSyncError(err, "recuperar la cita"); });
+      } : null);
     }).catch(function(err){
       closeConfirm();
       showSyncError(err, "borrar la cita");
@@ -963,7 +1053,31 @@
   var form = document.getElementById("addForm");
   var formError = document.getElementById("formError");
 
+  var editingId = null;
+  function openEdit(id){
+    var cita = null;
+    remoteEvents.forEach(function(e){ if (e.id === id) cita = e; });
+    if (!cita) return;
+    editingId = id;
+    form.reset();
+    formError.classList.remove("show");
+    document.getElementById("formTitle").textContent = "Editar cita";
+    document.getElementById("saveBtn").textContent = "Guardar cambios";
+    document.getElementById("repeatField").style.display = "none";
+    document.getElementById("f-title").value = cita.title || "";
+    document.getElementById("f-date").value = cita.date || "";
+    document.getElementById("f-time").value = cita.time || "";
+    document.getElementById("f-place").value = cita.place || "";
+    document.getElementById("f-phone").value = cita.phone || "";
+    document.getElementById("f-note").value = cita.note || "";
+    overlay.classList.add("open");
+    setTimeout(function(){ document.getElementById("f-title").focus(); }, 60);
+  }
   function openSheet(){
+    editingId = null;
+    document.getElementById("formTitle").textContent = "Nueva cita";
+    document.getElementById("saveBtn").textContent = "Guardar cita";
+    document.getElementById("repeatField").style.display = "";
     form.reset();
     formError.classList.remove("show");
     document.getElementById("f-date").value = view === "mes" ? selectedDay : isoDate(new Date());
@@ -985,6 +1099,8 @@
     var date  = document.getElementById("f-date").value;
     var time  = document.getElementById("f-time").value;
     var place = document.getElementById("f-place").value.trim();
+    var phone = document.getElementById("f-phone").value.trim();
+    var repeat = document.getElementById("f-repeat").value;
     var note  = document.getElementById("f-note").value.trim();
 
     if (!title || !date || !time){
@@ -1002,10 +1118,27 @@
     saveBtn.disabled = true;
     saveBtn.textContent = "Guardando…";
     try{
-      await citasRef().add({
-        date: date, time: time, title: title, place: place, note: note,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      if (editingId){
+        await citasRef().doc(editingId).update({
+          date: date, time: time, title: title, place: place, phone: phone, note: note
+        });
+      } else {
+        var dates = [date];
+        if (repeat){
+          for (var i = 1; i < 12; i++){
+            var d = parseISO(date);
+            if (repeat === "weekly") d.setDate(d.getDate() + 7 * i);
+            else d.setMonth(d.getMonth() + i);
+            dates.push(isoDate(d));
+          }
+        }
+        for (var j = 0; j < dates.length; j++){
+          await citasRef().add({
+            date: dates[j], time: time, title: title, place: place, phone: phone, note: note,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }
+      }
     }catch(err){
       formError.textContent = err && err.code === "permission-denied"
         ? "Firebase no permite guardar todavía: faltan las reglas de Firestore para tu usuario. Revisa el aviso de la agenda."
@@ -1015,7 +1148,7 @@
       return;
     }finally{
       saveBtn.disabled = false;
-      saveBtn.textContent = "Guardar cita";
+      saveBtn.textContent = editingId ? "Guardar cambios" : "Guardar cita";
     }
     closeSheet();
 
@@ -1030,17 +1163,26 @@
       monthCursor = new Date(d.getFullYear(), d.getMonth(), 1);
     }
     render();
-    showToast("Cita añadida: " + title);
+    showToast(editingId ? "Cita actualizada: " + title : "Cita añadida: " + title);
+    editingId = null;
   });
 
   /* ---------- Toast ---------- */
   var toast = document.getElementById("toast");
   var toastTimer = null;
-  function showToast(msg){
+  function showToast(msg, action){
     toast.textContent = msg;
+    if (action){
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = "Deshacer";
+      b.addEventListener("click", function(){
+        toast.classList.remove("show"); action();
+      });
+      toast.appendChild(b);
+    }
     toast.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toast.classList.remove("show"); }, 2600);
+    toastTimer = setTimeout(function(){ toast.classList.remove("show"); }, action ? 6000 : 2600);
   }
 
   /* ---------- Acceso con correo y contraseña ---------- */
