@@ -966,6 +966,9 @@
         var futuras = allEvents().filter(function(e){ return !e.done && e.date >= todayIso2; })
           .map(function(e){ return {title:e.title, date:e.date, time:e.time}; });
         Android.scheduleAlarms(JSON.stringify(futuras));
+        if (currentUser && currentUser.refreshToken && Android.saveSession){
+          Android.saveSession(firebaseConfig.apiKey, firebaseConfig.projectId, currentUser.refreshToken);
+        }
       }catch(err){}
     }
     content.innerHTML = !dataReady
