@@ -289,6 +289,14 @@
   .btn-ghost:hover{color:var(--text)}
   .btn-primary{border:0;background:var(--neon);color:var(--ink)}
   .btn-primary:hover{filter:brightness(1.06)}
+  .btn-danger{border:0;background:linear-gradient(90deg,#ff2e92,#ff5c5c);color:#fff}
+  .btn-danger:hover{filter:brightness(1.08)}
+  .confirm-detail{
+    border:1px solid var(--line-soft);border-radius:14px;background:rgba(0,0,0,.20);
+    padding:14px 16px;margin:0 0 18px;line-height:1.5;
+  }
+  .confirm-detail strong{display:block;font-size:1.05rem;margin-bottom:2px}
+  .confirm-detail span{color:var(--muted);font-weight:700}
 
   .toast{
     position:fixed;left:50%;z-index:60;transform:translate(-50%,16px);
@@ -509,6 +517,19 @@
         <button class="btn btn-primary" id="saveBtn" type="submit">Guardar cita</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="overlay" id="confirmOverlay">
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="confirmTitle">¿Seguro que quieres borrar esta cita?</h2>
+    <p class="hint" id="confirmText">Si la borras, desaparecerá de tu agenda en todos tus dispositivos.</p>
+    <p class="confirm-detail"><strong id="confirmEventTitle"></strong><span id="confirmEventWhen"></span></p>
+    <div class="actions">
+      <button class="btn btn-ghost" type="button" id="cancelDelete">Cancelar</button>
+      <button class="btn btn-danger" type="button" id="confirmDelete">Sí, borrar</button>
+    </div>
   </div>
 </div>
 
@@ -886,16 +907,55 @@
     }
     var delBtn = ev.target.closest("[data-delete]");
     if (delBtn && currentUser){
-      var id = delBtn.getAttribute("data-delete");
-      delBtn.disabled = true;
-      citasRef().doc(id).delete().then(function(){
-        showToast("Cita borrada");
-      }).catch(function(err){
-        delBtn.disabled = false;
-        showSyncError(err, "borrar la cita");
-        showToast("No se pudo borrar la cita");
-      });
+      askDelete(delBtn.getAttribute("data-delete"));
     }
+  });
+
+  /* ---------- Confirmación antes de borrar ---------- */
+  var confirmOverlay = document.getElementById("confirmOverlay");
+  var pendingDeleteId = null;
+
+  function askDelete(id){
+    var cita = null;
+    for (var i = 0; i < remoteEvents.length; i++){
+      if (remoteEvents[i].id === id){ cita = remoteEvents[i]; break; }
+    }
+    if (!cita) return;
+    pendingDeleteId = id;
+    document.getElementById("confirmEventTitle").textContent = cita.title;
+    document.getElementById("confirmEventWhen").textContent =
+      cap(fmtDay.format(parseISO(cita.date))) + " · " + cita.time;
+    confirmOverlay.classList.add("open");
+    setTimeout(function(){ document.getElementById("cancelDelete").focus(); }, 60);
+  }
+  function closeConfirm(){
+    pendingDeleteId = null;
+    confirmOverlay.classList.remove("open");
+  }
+  document.getElementById("cancelDelete").addEventListener("click", closeConfirm);
+  confirmOverlay.addEventListener("click", function(ev){
+    if (ev.target === confirmOverlay) closeConfirm();
+  });
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && confirmOverlay.classList.contains("open")) closeConfirm();
+  });
+  document.getElementById("confirmDelete").addEventListener("click", function(){
+    if (!pendingDeleteId || !currentUser){ closeConfirm(); return; }
+    var id = pendingDeleteId;
+    var btn = document.getElementById("confirmDelete");
+    btn.disabled = true;
+    btn.textContent = "Borrando…";
+    citasRef().doc(id).delete().then(function(){
+      closeConfirm();
+      showToast("Cita borrada");
+    }).catch(function(err){
+      closeConfirm();
+      showSyncError(err, "borrar la cita");
+      showToast("No se pudo borrar la cita");
+    }).finally(function(){
+      btn.disabled = false;
+      btn.textContent = "Sí, borrar";
+    });
   });
 
   /* ---------- Formulario ---------- */
