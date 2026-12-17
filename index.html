@@ -433,7 +433,7 @@
       </div>
       <button class="btn btn-primary" id="authSubmit" type="submit">Entrar</button>
     </form>
-    <p class="auth-switch"><span id="authSwitchText">¿Primera vez por aquí?</span>
+    <p class="auth-switch" hidden><span id="authSwitchText">¿Primera vez por aquí?</span>
       <button class="link-btn" id="authSwitch" type="button">Crear cuenta</button>
     </p>
     <button class="link-btn forgot-btn" id="forgotBtn" type="button">¿Olvidaste tu contraseña?</button>
@@ -466,7 +466,7 @@
 
   <main id="content" aria-live="polite"></main>
 
-  <footer>Sincronizado con Firebase · Las citas nuevas aparecen al momento</footer>
+  <footer>Versión compartida v2 · Sincronizado con Firebase · Las citas nuevas aparecen al momento</footer>
 </div>
 
 <button class="fab" id="openForm" type="button" aria-haspopup="dialog">
@@ -545,7 +545,11 @@
   var authMode = "login";
   var authBusy = false;
 
-  function citasRef(uid){
+  var AMANDA_EMAIL = "xtroyano@hotmail.com";
+  function citasRef(){
+    return db.collection("agendaCompartida").doc("cristian").collection("citas");
+  }
+  function legacyCitasRef(uid){
     return db.collection("users").doc(uid).collection("citas");
   }
 
@@ -566,6 +570,10 @@
     { id:"seed-clientes", date:"2026-12-17", time:"21:00",
       title:"Comida con clientes", place:"", note:"",
       aviso:"20:30" },
+    { id:"dictada-2026-12-18-1100", date:"2026-12-18", time:"11:00",
+      title:"Venir a casa para preparar la música de la comida de empresa",
+      place:"Casa", note:"Cita dictada a Amanda",
+      aviso:"10:30" },
     { id:"seed-companeros", date:"2026-12-18", time:"14:00",
       title:"Comida con compañeros de trabajo", place:"", note:"",
       aviso:"13:30" },
@@ -879,9 +887,8 @@
     var delBtn = ev.target.closest("[data-delete]");
     if (delBtn && currentUser){
       var id = delBtn.getAttribute("data-delete");
-      var uid = currentUser.uid;
       delBtn.disabled = true;
-      citasRef(uid).doc(id).delete().then(function(){
+      citasRef().doc(id).delete().then(function(){
         showToast("Cita borrada");
       }).catch(function(err){
         delBtn.disabled = false;
@@ -935,7 +942,7 @@
     saveBtn.disabled = true;
     saveBtn.textContent = "Guardando…";
     try{
-      await citasRef(currentUser.uid).add({
+      await citasRef().add({
         date: date, time: time, title: title, place: place, note: note,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
@@ -1110,7 +1117,7 @@
     var text = document.getElementById("syncBannerText");
     if (err && err.code === "permission-denied"){
       text.textContent = "Firebase no permite " + (action || "leer tus citas") +
-        " todavía: faltan las reglas de Firestore. En la consola de Firebase entra en Firestore → Reglas y permite el acceso a users/{uid}/citas solo al dueño de la cuenta. Cuando las publiques, pulsa Reintentar.";
+        " todavía: faltan las reglas de Firestore. En la consola de Firebase entra en Firestore → Reglas y permite el acceso a agendaCompartida/cristian/citas solo a tu correo y al de la cuenta de Amanda. Cuando las publiques, pulsa Reintentar.";
     }else if (err && err.code === "unavailable"){
       text.textContent = "Ahora mismo no hay conexión con Firebase. Tus citas aparecerán en cuanto vuelva internet; si no, pulsa Reintentar.";
     }else{
@@ -1129,14 +1136,25 @@
 
   /* ---------- Siembra inicial y escucha en tiempo real ---------- */
   async function ensureSeed(user){
-    var ref = citasRef(user.uid);
+    var ref = citasRef();
     var metaRef = ref.doc("__meta");
     var metaSnap = await metaRef.get();
     if (metaSnap.exists) return;
-    var allSnap = await ref.get();
-    var hasReal = allSnap.docs.some(function(d){ return d.id !== "__meta"; });
+    var legacySnap = await legacyCitasRef(user.uid).get();
+    var legacy = legacySnap.docs.filter(function(d){ return d.id !== "__meta"; });
+    var isAmandaAccount = (user.email || "").toLowerCase() === AMANDA_EMAIL;
+    if (!legacy.length && isAmandaAccount) return; /* espera a que Cristian migre las suyas */
     var batch = db.batch();
-    if (!hasReal){
+    if (legacy.length){
+      legacy.forEach(function(d){ batch.set(ref.doc(d.id), d.data(), { merge: true }); });
+      var dictated = SEED.filter(function(e){ return e.id === "dictada-2026-12-18-1100"; })[0];
+      batch.set(ref.doc(dictated.id), {
+        date: dictated.date, time: dictated.time, title: dictated.title,
+        place: dictated.place || "", note: dictated.note || "",
+        aviso: dictated.aviso || "", phone: "",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }else{
       SEED.forEach(function(e){
         batch.set(ref.doc(e.id), {
           date: e.date, time: e.time, title: e.title,
@@ -1147,7 +1165,7 @@
       });
     }
     batch.set(metaRef, {
-      seeded: true,
+      seeded: true, shared: true,
       seededAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
     await batch.commit();
@@ -1155,7 +1173,7 @@
 
   function subscribeCitas(user){
     if (unsubscribeCitas) unsubscribeCitas();
-    unsubscribeCitas = citasRef(user.uid).onSnapshot(
+    unsubscribeCitas = citasRef().onSnapshot(
       { includeMetadataChanges: true },
       function(snap){
         if (!currentUser || currentUser.uid !== user.uid) return;
